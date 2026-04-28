@@ -4,10 +4,61 @@
 
 :root {
   --background: #ffffff;
-  --foreground: #2C2C2A;
+  --foreground: #1a1a18;
+  --green: #1D9E75;
+  --green-light: #E1F5EE;
+  --green-border: #5DCAA5;
+}
+
+html {
+  scroll-behavior: smooth;
 }
 
 body {
   color: var(--foreground);
   background: var(--background);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #d1d5db; border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: #9ca3af; }
+
+/* Focus ring */
+*:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+
+@layer utilities {
+  .text-balance { text-wrap: balance; }
+
+  .animate-fade-in {
+    animation: fadeIn 0.4s ease both;
+  }
+  .animate-fade-up {
+    animation: fadeUp 0.5s ease both;
+  }
+  .animate-fade-up-delay {
+    animation: fadeUp 0.5s ease 0.1s both;
+  }
+  .animate-fade-up-delay-2 {
+    animation: fadeUp 0.5s ease 0.2s both;
+  }
+  .animate-fade-up-delay-3 {
+    animation: fadeUp 0.5s ease 0.3s both;
+  }
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: translateY(0); }
 }

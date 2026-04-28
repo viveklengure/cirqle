@@ -3,6 +3,7 @@ import { createHash } from "crypto";
 import { getSession } from "@/lib/session";
 import { isSupabaseConfigured, supabaseAdmin } from "@/lib/supabase";
 import { runtimeJobs } from "@/lib/mockDb";
+import { Job } from "@/types";
 
 function toE164India(phone: string): string | null {
   const digits = phone.replace(/\D/g, "");
@@ -24,7 +25,7 @@ export async function POST(req: NextRequest) {
   const customer_phone_hash = createHash("sha256").update(e164).digest("hex");
 
   if (!isSupabaseConfigured()) {
-    const job = {
+    const job: Job = {
       id: `j-${Date.now()}`,
       vendor_id: session.id,
       customer_phone_hash,
@@ -42,7 +43,7 @@ export async function POST(req: NextRequest) {
       completed_at: null,
       created_at: new Date().toISOString(),
     };
-    runtimeJobs.push(job as any);
+    runtimeJobs.push(job);
     return NextResponse.json({ job_id: job.id });
   }
 

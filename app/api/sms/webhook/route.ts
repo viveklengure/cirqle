@@ -5,7 +5,7 @@ import { sendSMS } from "@/lib/exotel";
 
 // Exotel two-way SMS webhook — public, no auth
 export async function POST(req: NextRequest) {
-  let body: Record<string, string> = {};
+  const body: Record<string, string> = {};
   try {
     const text = await req.text();
     // Exotel sends form-encoded data

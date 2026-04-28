@@ -126,10 +126,10 @@ export default function OnboardingPage() {
 
   return (
     <div className="min-h-screen bg-gray-50 flex flex-col">
-      <nav className="bg-white border-b border-gray-100 px-6 py-4">
-        <div className="flex items-center gap-2">
-          <Logo size={24} />
-          <span className="text-base font-semibold text-[#2C2C2A]">Cirqle</span>
+      <nav className="bg-white/80 backdrop-blur-md border-b border-gray-100 px-6 py-4">
+        <div className="flex items-center gap-2.5">
+          <Logo size={22} />
+          <span className="text-base font-semibold tracking-tight text-[#1a1a18]">Cirqle</span>
         </div>
       </nav>
 
@@ -140,7 +140,7 @@ export default function OnboardingPage() {
             {(["phone", "otp", "location", "contacts"] as Step[]).map((s, i) => (
               <div
                 key={s}
-                className={`h-1 flex-1 rounded-full transition-colors ${
+                className={`h-1 flex-1 rounded-full transition-all duration-300 ${
                   ["phone", "otp", "location", "contacts"].indexOf(step) >= i
                     ? "bg-[#1D9E75]"
                     : "bg-gray-100"
@@ -153,7 +153,7 @@ export default function OnboardingPage() {
           {step === "phone" && (
             <div>
               <h1 className="text-2xl font-bold text-[#2C2C2A] mb-1">Enter your phone number</h1>
-              <p className="text-sm text-gray-500 mb-6">We'll send a one-time code to verify it's you.</p>
+              <p className="text-sm text-gray-500 mb-6">We&apos;ll send a one-time code to verify it&apos;s you.</p>
               <div className="flex border border-gray-200 rounded-lg overflow-hidden mb-4">
                 <span className="px-4 py-3 bg-gray-50 text-sm text-gray-600 border-r border-gray-200">+91</span>
                 <input

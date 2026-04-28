@@ -35,7 +35,7 @@ export function getNameMap() {
 
 // Load from Web Contacts API (mobile)
 export async function loadContactsFromBrowser(): Promise<{ hashes: string[]; nameMap: Map<string, string> }> {
-  const contacts = await (navigator as any).contacts.select(["tel", "name"], { multiple: true });
+  const contacts = await (navigator as unknown as { contacts: { select: (fields: string[], opts: object) => Promise<{ tel: string[]; name: string[] }[]> } }).contacts.select(["tel", "name"], { multiple: true });
   const map = new Map<string, string>();
   const hashes: string[] = [];
 

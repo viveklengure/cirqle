@@ -44,8 +44,8 @@ export default function RatePage() {
   );
 
   return (
-    <div className="min-h-screen bg-gray-50 flex flex-col items-center justify-center px-6">
-      <div className="w-full max-w-sm bg-white border border-gray-100 rounded-2xl p-8 text-center">
+    <div className="min-h-screen bg-gradient-to-b from-[#f0faf6] to-gray-50 flex flex-col items-center justify-center px-6">
+      <div className="w-full max-w-sm bg-white border border-gray-100 rounded-3xl p-8 text-center shadow-xl shadow-gray-100">
         <div className="flex justify-center mb-6">
           <Logo size={36} />
         </div>
@@ -61,7 +61,7 @@ export default function RatePage() {
         ) : (
           <>
             <h1 className="text-xl font-bold text-[#2C2C2A] mb-1">
-              How was {vendorName}'s work?
+              How was {vendorName}&apos;s work?
             </h1>
 
             {/* Star rating */}

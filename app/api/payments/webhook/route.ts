@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { isSupabaseConfigured, supabaseAdmin } from "@/lib/supabase";
 import { getAllJobs } from "@/lib/mockDb";
 import { verifyWebhookSignature } from "@/lib/razorpay";
-import { sendSMS } from "@/lib/exotel";
+
 
 export async function POST(req: NextRequest) {
   const body = await req.text();

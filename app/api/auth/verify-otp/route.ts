@@ -48,7 +48,7 @@ export async function POST(req: NextRequest) {
   } else {
     let user = runtimeUsers.get(phone_hash);
     if (!user) {
-      user = { id: `mock-${phone_hash.slice(0, 8)}`, phone_hash, city: "", location_lat: null as any, location_lng: null as any, created_at: new Date().toISOString() };
+      user = { id: `mock-${phone_hash.slice(0, 8)}`, phone_hash, city: "", location_lat: 0, location_lng: 0, created_at: new Date().toISOString() };
       runtimeUsers.set(phone_hash, user);
     }
     userId = user.id;

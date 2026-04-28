@@ -3,7 +3,7 @@ import { getSession } from "@/lib/session";
 import { isSupabaseConfigured, supabaseAdmin } from "@/lib/supabase";
 import { getAllJobs } from "@/lib/mockDb";
 import { createPaymentLink } from "@/lib/razorpay";
-import { sendSMS } from "@/lib/exotel";
+
 
 export async function POST(req: NextRequest) {
   const session = await getSession();

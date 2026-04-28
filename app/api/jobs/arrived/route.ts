@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/session";
 import { isSupabaseConfigured, supabaseAdmin } from "@/lib/supabase";
 import { getAllJobs } from "@/lib/mockDb";
-import { sendSMS } from "@/lib/exotel";
 
 function generate4Digit() {
   return Math.floor(1000 + Math.random() * 9000).toString();

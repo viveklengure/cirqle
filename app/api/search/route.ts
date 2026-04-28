@@ -15,7 +15,7 @@ function distanceKm(lat1: number, lng1: number, lat2: number, lng2: number): num
 }
 
 function rankVendors(
-  vendors: any[],
+  vendors: any[], // eslint-disable-line @typescript-eslint/no-explicit-any
   contactHashes: string[],
   allContactHashes: { user_id: string; contact_hash: string }[],
   allUsers: { id: string; phone_hash: string }[],

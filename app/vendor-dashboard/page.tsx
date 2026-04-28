@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import Logo from "@/components/Logo";
 import { Job, JobStatus } from "@/types";
@@ -36,7 +36,7 @@ export default function VendorDashboard() {
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [payAmount, setPayAmount] = useState<Record<string, string>>({});
 
-  async function fetchJobs() {
+  const fetchJobs = useCallback(async () => {
     const res = await fetch("/api/jobs/list");
     if (!res.ok) { router.replace("/"); return; }
     const data = await res.json();
@@ -54,9 +54,9 @@ export default function VendorDashboard() {
       total_earned: done.reduce((s, j) => s + (j.amount ?? 0), 0),
     });
     setLoading(false);
-  }
+  }, [router]);
 
-  useEffect(() => { fetchJobs(); }, []);
+  useEffect(() => { fetchJobs(); }, [fetchJobs]);
 
   async function action(path: string, body: object, jobId: string) {
     setActionLoading(jobId);
@@ -89,13 +89,13 @@ export default function VendorDashboard() {
 
   return (
     <div className="min-h-screen bg-gray-50">
-      <nav className="bg-white border-b border-gray-100 px-6 py-4 sticky top-0 z-10">
+      <nav className="bg-white/80 backdrop-blur-md border-b border-gray-100 px-6 py-4 sticky top-0 z-10">
         <div className="max-w-3xl mx-auto flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Logo size={24} />
-            <span className="font-semibold text-[#2C2C2A]">Vendor Dashboard</span>
+          <div className="flex items-center gap-2.5">
+            <Logo size={22} />
+            <span className="font-semibold tracking-tight text-[#1a1a18]">Vendor Dashboard</span>
           </div>
-          <button onClick={() => { document.cookie = "cirqle_session=; Max-Age=0; path=/"; router.replace("/"); }} className="text-xs text-gray-400 hover:text-gray-600">Sign out</button>
+          <button onClick={() => { document.cookie = "cirqle_session=; Max-Age=0; path=/"; router.replace("/"); }} className="text-xs text-gray-400 hover:text-gray-600 transition-colors">Sign out</button>
         </div>
       </nav>
 
@@ -108,15 +108,15 @@ export default function VendorDashboard() {
             { label: "This Month", value: stats.jobs_this_month },
             { label: "Total Earned", value: stats.total_earned > 0 ? `₹${stats.total_earned}` : "₹0" },
           ].map(({ label, value }) => (
-            <div key={label} className="bg-white border border-gray-100 rounded-xl p-4 text-center">
-              <p className="text-2xl font-bold text-[#2C2C2A]">{value}</p>
+            <div key={label} className="bg-white border border-gray-100 rounded-2xl p-4 text-center shadow-sm">
+              <p className="text-2xl font-bold text-[#1a1a18]">{value}</p>
               <p className="text-xs text-gray-400 mt-1">{label}</p>
             </div>
           ))}
         </div>
 
         {/* New job */}
-        <div className="bg-white border border-gray-100 rounded-xl p-5 mb-6">
+        <div className="bg-white border border-gray-100 rounded-2xl p-5 mb-6 shadow-sm">
           <h2 className="font-semibold text-[#2C2C2A] mb-3">New Job</h2>
           <div className="flex gap-2">
             <div className="flex flex-1 border border-gray-200 rounded-lg overflow-hidden">
@@ -144,11 +144,15 @@ export default function VendorDashboard() {
           {loading ? (
             <div className="space-y-3">{[1,2].map((i) => <div key={i} className="h-24 bg-white border border-gray-100 rounded-xl animate-pulse" />)}</div>
           ) : activeJobs.length === 0 ? (
-            <div className="bg-white border border-gray-100 rounded-xl p-8 text-center text-gray-400 text-sm">No active jobs</div>
+            <div className="bg-white border border-gray-100 rounded-2xl p-10 text-center shadow-sm">
+              <p className="text-2xl mb-2">📋</p>
+              <p className="text-sm font-medium text-gray-500">No active jobs</p>
+              <p className="text-xs text-gray-400 mt-1">Add a customer&apos;s phone number above to create one</p>
+            </div>
           ) : (
             <div className="space-y-3">
               {activeJobs.map((job) => (
-                <div key={job.id} className="bg-white border border-gray-100 rounded-xl p-4">
+                <div key={job.id} className="bg-white border border-gray-100 rounded-2xl p-4 shadow-sm">
                   <div className="flex items-center justify-between mb-3">
                     <div>
                       <p className="text-xs text-gray-400">{maskPhone(job.customer_phone_hash)}</p>
@@ -228,7 +232,7 @@ export default function VendorDashboard() {
         {pastJobs.length > 0 && (
           <section>
             <h2 className="text-sm font-medium text-gray-500 uppercase tracking-wider mb-3">Past Jobs</h2>
-            <div className="bg-white border border-gray-100 rounded-xl divide-y divide-gray-50">
+            <div className="bg-white border border-gray-100 rounded-2xl divide-y divide-gray-50 shadow-sm">
               {pastJobs.map((job) => (
                 <div key={job.id} className="px-4 py-3 flex items-center justify-between">
                   <div>

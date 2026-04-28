@@ -2,8 +2,6 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/session";
 import { isSupabaseConfigured, supabaseAdmin } from "@/lib/supabase";
 import { getAllJobs, runtimeHireEvents, MOCK_VENDORS } from "@/lib/mockDb";
-import { sendSMS } from "@/lib/exotel";
-import { createPaymentLink } from "@/lib/razorpay";
 
 export async function POST(req: NextRequest) {
   const session = await getSession();
@@ -19,7 +17,8 @@ export async function POST(req: NextRequest) {
     Object.assign(job, { status: "completed", amount: amount ?? null, completed_at: new Date().toISOString() });
 
     // Create hire_event
-    runtimeHireEvents.push({ id: `he-${Date.now()}`, user_id: job.customer_user_id ?? session.id, vendor_id: job.vendor_id, rating: null, review: null, created_at: new Date().toISOString() });
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (runtimeHireEvents as any[]).push({ id: `he-${Date.now()}`, user_id: job.customer_user_id ?? session.id, vendor_id: job.vendor_id, rating: null, review: null, created_at: new Date().toISOString() });
 
     const ratingUrl = `${process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000"}/rate/${job_id}`;
     console.log(`[Dev SMS] Rating request to customer: Rate ${vendorName} at ${ratingUrl}`);

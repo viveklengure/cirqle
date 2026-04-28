@@ -22,11 +22,11 @@ export async function createPaymentLink(amount: number, description: string, cus
   return res.json();
 }
 
+import { createHmac } from "crypto";
+
 export function verifyWebhookSignature(body: string, signature: string): boolean {
   if (!process.env.RAZORPAY_WEBHOOK_SECRET) return true; // dev
-  const crypto = require("crypto");
-  const expected = crypto
-    .createHmac("sha256", process.env.RAZORPAY_WEBHOOK_SECRET)
+  const expected = createHmac("sha256", process.env.RAZORPAY_WEBHOOK_SECRET)
     .update(body)
     .digest("hex");
   return expected === signature;

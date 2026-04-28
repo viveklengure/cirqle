@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isSupabaseConfigured, supabaseAdmin } from "@/lib/supabase";
-import { getAllJobs, getAllHireEvents, MOCK_VENDORS, runtimeHireEvents } from "@/lib/mockDb";
+import { getAllJobs, getAllHireEvents, MOCK_VENDORS } from "@/lib/mockDb";
 
 export async function POST(req: NextRequest) {
   const { job_id, rating, review } = await req.json();
@@ -51,5 +51,6 @@ export async function GET(req: NextRequest) {
   const db = supabaseAdmin();
   const { data: job } = await db.from("jobs").select("*, vendors(name)").eq("id", job_id).single();
   if (!job) return NextResponse.json({ error: "Not found" }, { status: 404 });
-  return NextResponse.json({ job, vendor_name: (job as any).vendors?.name ?? "Vendor" });
+  const vendorName = (job as Record<string, unknown> & { vendors?: { name?: string } }).vendors?.name ?? "Vendor";
+  return NextResponse.json({ job, vendor_name: vendorName });
 }
