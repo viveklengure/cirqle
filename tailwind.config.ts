@@ -11,6 +11,12 @@ const config: Config = {
       colors: {
         background: "var(--background)",
         foreground: "var(--foreground)",
+        teal: {
+          primary: "#1D9E75",
+          light: "#5DCAA5",
+          surface: "#E1F5EE",
+        },
+        charcoal: "#2C2C2A",
       },
     },
   },

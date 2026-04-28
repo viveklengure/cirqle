@@ -1,0 +1,413 @@
+Build a full-stack web app called Cirqle — a trust-based home services marketplace where vendors are ranked by your real contacts and proximity. Built India-first, designed to scale globally.
+
+## Brand
+- Name: Cirqle
+- Tagline: "Find home services your network already trusts"
+- Primary color: #1D9E75 (teal green)
+- Secondary color: #5DCAA5 (light teal)
+- Surface color: #E1F5EE
+- Charcoal text: #2C2C2A
+- Clean, minimal UI — white cards, 0.5px borders, no gradients, no shadows
+
+## Core concept
+Users sign up with only their phone number and location. The app silently matches their contacts against registered users using hashed phone numbers. When a match is found, the user sees that contact's name (pulled from their own contacts list) next to vendors that contact has hired — ranked by trust and proximity.
+
+Privacy rule: A user can see which of their contacts hired a vendor. But a contact never knows they are being shown to someone else. Names are never stored — they come from the viewer's own contact list.
+
+## Trust + proximity ranking
+Search results ranked by:
+1. First — vendors hired by direct contacts (1st degree) → "Karan hired them · 1.2 km away"
+2. Second — vendors hired by contacts-of-contacts (2nd degree) → "Via someone in your network · 2.1 km away"
+3. Third — everyone else nearby → sorted by distance + rating
+- All distances in kilometres
+
+## Tech stack
+- Frontend: Next.js 14 (App Router)
+- Auth: Custom phone number auth (OTP via Exotel)
+- Contacts matching: Web Contacts API (navigator.contacts) on mobile, CSV upload fallback on desktop
+- Database: PostgreSQL via Supabase
+- Styling: Tailwind CSS
+- Location: Browser Geolocation API + PostGIS for proximity queries
+- Payments: Razorpay (UPI, GPay, PhonePe, Paytm, cards, net banking)
+- SMS: Exotel (OTP + two-way SMS + DLT compliant)
+- Deployment-ready for: Vercel + Supabase
+
+## India-specific requirements
+- Default country code: +91
+- Phone validation: 10 digits starting with 6, 7, 8, or 9
+- All distances in kilometres
+- Currency: INR (₹)
+- SMS templates must be DLT registered (document template IDs in README)
+- Exotel handles: OTP delivery, two-way vendor SMS workflow, customer rating SMS
+- Razorpay handles: vendor payment requests, UPI collect, payout to vendor bank account
+- Default map center: Bengaluru, India (12.9716° N, 77.5946° E)
+
+## Privacy architecture
+- On signup, user grants contacts permission
+- App extracts phone numbers from contacts, hashes them (SHA-256) on the client side
+- Only hashed numbers are sent to the server — raw numbers never leave the device
+- Server matches hashes against hashed numbers of registered users
+- Match result returns: matched_user_id + hire_events only
+- Contact name is never stored in DB — resolved client-side from user's own contacts list
+- A user's activity (hire_events) is visible to their contacts but user is never notified
+
+---
+
+## Database schema
+
+users
+- id (uuid, primary key)
+- phone_hash (text, unique) — SHA-256 of phone in E.164 format (+91XXXXXXXXXX)
+- location_lat (numeric)
+- location_lng (numeric)
+- city (text)
+- created_at (timestamp)
+
+contact_hashes
+- id (uuid, primary key)
+- user_id (uuid, foreign key → users)
+- contact_hash (text) — SHA-256 of contact's phone number
+- created_at (timestamp)
+- index on (user_id, contact_hash)
+
+vendors
+- id (uuid, primary key)
+- name (text)
+- business_name (text)
+- category (text) — one of: Electrician, Plumber, Carpenter, AC Repair, Painter,
+                            Landscaper, Handyman, Deep Cleaning, Pest Control, Furniture Assembly
+- city (text)
+- locality (text) — e.g. Koramangala, Indiranagar
+- location_lat (numeric)
+- location_lng (numeric)
+- avg_rating (numeric)
+- hire_count (integer)
+- phone (text)
+- description (text)
+- razorpay_account_id (text, nullable) — for payouts
+- created_at (timestamp)
+
+hire_events
+- id (uuid, primary key)
+- user_id (uuid, foreign key → users)
+- vendor_id (uuid, foreign key → vendors)
+- rating (integer, 1–5, nullable)
+- review (text, nullable)
+- created_at (timestamp)
+
+jobs
+- id (uuid, primary key)
+- vendor_id (uuid, foreign key → vendors)
+- customer_phone_hash (text)
+- customer_user_id (uuid, foreign key → users, nullable)
+- status (text) — enum: 'created' | 'arrived' | 'otp_verified' | 'completed' | 'rated'
+- otp_code (text)
+- otp_expires_at (timestamp)
+- vendor_lat (numeric)
+- vendor_lng (numeric)
+- amount (numeric, nullable) — job amount in INR
+- payment_status (text) — enum: 'unpaid' | 'requested' | 'paid' | 'external'
+- razorpay_payment_id (text, nullable)
+- rating (integer, 1–5, nullable)
+- review (text, nullable)
+- completed_at (timestamp, nullable)
+- created_at (timestamp)
+
+sms_logs
+- id (uuid, primary key)
+- from_number (text)
+- body (text)
+- job_id (uuid, nullable)
+- processed (boolean)
+- created_at (timestamp)
+
+---
+
+## API routes
+
+### Auth
+POST /api/auth/send-otp
+- Accepts: { phone: string } — validates +91 format
+- Sends OTP via Exotel
+- Returns: { success: boolean }
+
+POST /api/auth/verify-otp
+- Accepts: { phone: string, otp: string }
+- Verifies via Exotel, creates user if new
+- Stores SHA-256(phone) — never raw number
+- Returns: { session_token, is_vendor: boolean }
+
+### Contacts
+POST /api/contacts/upload
+- Accepts: { hashes: string[] }
+- Stores in contact_hashes for logged-in user
+- Returns: { matched_users: { id, hire_events }[] }
+
+### Search
+GET /api/search
+- Params: ?category=Electrician&lat=12.9&lng=77.5&radius=10
+- Logic:
+  1. Get logged-in user's contact_hashes
+  2. Find users whose phone_hash matches → 1st degree
+  3. Get those users' contact_hashes → 2nd degree
+  4. Query hire_events filtered by category
+  5. Fetch all vendors in category within radius (PostGIS ST_DWithin, km)
+  6. Rank: 1st degree → 2nd degree → distance + rating
+  7. Return vendors with degree, matched_user_id, hired_at, distance_km
+- Returns distances in kilometres
+
+### Jobs
+POST /api/jobs/create
+- Authenticated vendor only
+- Accepts: { customer_phone: string }
+- Hashes customer_phone → creates job (status: created)
+- Returns: { job_id }
+
+POST /api/jobs/arrived
+- Authenticated vendor only
+- Accepts: { job_id, lat, lng }
+- Generates 4-digit OTP, expires in 10 minutes
+- Captures vendor location
+- Updates status → 'arrived'
+- Sends SMS to customer via Exotel:
+  "Aapka Cirqle vendor aa gaya hai! Unhe ye OTP batayein: [OTP]
+   Your Cirqle vendor has arrived. Share this OTP: [OTP] (valid 10 mins)"
+- Returns: { success: boolean }
+
+POST /api/jobs/verify-otp
+- Authenticated vendor only
+- Accepts: { job_id, otp: string }
+- Validates OTP, resolves customer_user_id
+- Updates status → 'otp_verified'
+- Returns: { success: boolean }
+
+POST /api/jobs/complete
+- Authenticated vendor only
+- Accepts: { job_id, amount?: number }
+- Updates status → 'completed'
+- Creates hire_event (rating null)
+- Sends customer SMS via Exotel:
+  "[Vendor name] ka kaam ho gaya! 1-5 mein rate karein. Reply SKIP to ignore.
+   Job done by [vendor name]. Reply 1-5 to rate or SKIP to ignore."
+- If amount provided → initiates Razorpay payment request
+- Returns: { success: boolean }
+
+POST /api/jobs/rate
+- Authenticated or unauthenticated (SMS path)
+- Accepts: { job_id, rating: number, review?: string }
+- Updates job + hire_event with rating
+- Updates vendor avg_rating + hire_count
+- Returns: { success: boolean }
+
+### Payments
+POST /api/payments/request
+- Authenticated vendor only
+- Accepts: { job_id, amount: number }
+- Creates Razorpay payment link (UPI collect)
+- Sends link to customer via SMS
+- Updates job payment_status → 'requested'
+- Returns: { payment_link }
+
+POST /api/payments/webhook
+- Razorpay webhook
+- On payment success → updates job payment_status → 'paid'
+- Records razorpay_payment_id
+- Sends confirmation SMS to both vendor and customer
+
+### SMS webhook
+POST /api/sms/webhook
+- Public — Exotel webhook, no auth
+- Parses incoming SMS:
+  - "ARRIVED" → fires arrived logic for vendor's latest active job
+  - "OTP [4 digits]" → verify-otp logic
+  - "DONE" → complete logic for vendor's latest otp_verified job
+  - "1" to "5" → rate logic for customer's latest completed job
+  - "SKIP" → dismisses rating, replies "Theek hai! Thanks for using Cirqle."
+  - Unrecognized → "Cirqle commands: ARRIVED · OTP [code] · DONE"
+- Logs to sms_logs
+- Returns Exotel-compatible XML response
+
+---
+
+## Pages
+
+### 1. / (Landing)
+- Cirqle logo (SVG network graph — three dots in triangle) + wordmark
+- Hero: "Find home services your network already trusts"
+- Sub: "Search vendors ranked by who your contacts have actually hired"
+- CTA: "Get started" → /onboarding
+- How it works:
+  1. Enter your mobile number
+  2. Share your contacts
+  3. See vendors your network trusts
+- Nav: logo left, "Get started" right
+
+### 2. /onboarding (2-step signup)
+Step 1 — Mobile number
+- +91 prefix shown by default
+- 10-digit input with validation (starts with 6-9)
+- "Send OTP" → Exotel
+- OTP input → verify
+- On success → Step 2
+
+Step 2 — Location + Contacts
+- "Allow location" → Geolocation API → shows detected city
+- Manual city input fallback (suggest: Bengaluru, Mumbai, Delhi, Hyderabad, Pune, Chennai)
+- "Connect contacts" → navigator.contacts (mobile) or CSV upload (desktop)
+- Hashes client-side before upload
+- "Find vendors near me" → /home
+
+### 3. /home (Dashboard)
+- Nav: Cirqle logo, search bar, city pill
+- Network card: "X log aapke contacts mein Cirqle use kar rahe hain"
+  (English below: "X people in your contacts are on Cirqle")
+- Category grid (10 tiles):
+  Electrician, Plumber, Carpenter, AC Repair, Painter,
+  Landscaper, Handyman, Deep Cleaning, Pest Control, Furniture Assembly
+- "Recently hired near you" feed
+  - Last 5 hire_events from contacts within 10 km
+  - Each: vendor name · category · contact name · time ago · distance in km
+
+### 4. /search (Results)
+- Params: ?category=X&lat=X&lng=X
+- Banner: "X vendors hired by aapke contacts"
+- Group 1 — "Aapke contacts ne hire kiya" (blue border)
+  - "Karan ne hire kiya · 3 hafte pehle · 1.2 km door"
+- Group 2 — "Aapke network mein kisi ne hire kiya" (green border)
+  - "Someone in your network · 2.4 km away"
+- Group 3 — "Aas paas ke vendors" (no accent, distance + rating sort)
+- Each card:
+  - Initials avatar
+  - Name, category, locality
+  - Star rating + hire count
+  - Distance in km
+  - Trust badge
+  - Connection context
+  - Click → /vendor/[id]
+
+### 5. /vendor/[id] (Vendor profile)
+- Avatar, name, category, locality
+- Stats: connection · network hires · avg rating · distance (km)
+- "Aapke contacts ne hire kiya" section
+  - Contact name · date · stars · review
+- All reviews
+- "Maine hire kiya" button → rating modal → /api/hire-events
+- "Quote maangein" button → tel: or contact form
+
+### 6. /vendor-dashboard (Vendor only)
+- Stats: total jobs · avg rating · jobs this month · total earned (₹)
+- "Naya kaam" button → add customer from contacts
+- Active jobs list:
+  - Masked customer number (XXXXX-XX-XXXX)
+  - Status badge: Created · Arrived · In Progress · Awaiting Rating · Completed
+  - Action buttons per status:
+    - Created → "Pahunch gaya" (Arrived)
+    - Arrived → OTP input + "Confirm"
+    - OTP verified → "Kaam ho gaya" (Done)
+    - Completed → "Payment maango" (optional) + awaiting rating
+    - Rated → shows stars received
+- Past jobs (last 20, paginated):
+  - Date · masked customer · rating · amount (₹) · payment status
+
+### 7. /rate/[job_id] (Public rating page)
+- No auth required — job_id is the token
+- Cirqle logo
+- "Kaisa tha [vendor name] ka kaam?"
+  ("How was [vendor name]'s work?")
+- Large star tap component
+- Optional review text
+- "Rating dein" submit button
+- Skip link
+- Success: "Shukriya! Aapki rating aapke network ki madad karegi."
+
+### 8. /vendor/register (Vendor signup)
+- Phone + OTP (reuse auth flow)
+- Business name
+- Category selector
+- City + locality input + "Locate me"
+- Optional: Razorpay onboarding for payments
+- → /vendor-dashboard
+
+---
+
+## Vendor SMS commands (Exotel two-way)
+| Vendor texts | What happens |
+|---|---|
+| ARRIVED | OTP sent to customer |
+| OTP 4782 | Customer confirmed |
+| DONE | Job complete, rating SMS sent to customer |
+
+| Customer receives | Options |
+|---|---|
+| OTP SMS | Read aloud to vendor |
+| Rating SMS | Reply 1–5 or SKIP |
+
+---
+
+## Seed data (Bengaluru)
+Create seed.sql with:
+- 10 users with +91 Indian mobile numbers (plain text in comments for testing)
+- 3 vendor accounts linked to vendor records
+- 15 vendors across all 10 categories in Bengaluru localities:
+  Koramangala, Indiranagar, HSR Layout, Whitefield, Jayanagar,
+  Marathahalli, Bellandur, BTM Layout, JP Nagar, Malleshwaram
+- 25 hire_events with Indian names, Hinglish reviews
+- 5 sample jobs in various statuses
+- contact_hashes:
+  - user[0] contacts include user[1], user[2], user[3]
+  - user[1] + user[2] have hire_events → 1st degree for user[0]
+  - user[3] contacts include user[4] + user[5] with hire_events → 2nd degree
+- Sample Indian names: Karan, Priya, Ravi, Anjali, Rohit, Sneha, Arjun, Divya, Vikram, Meera
+- Vendor names: local Indian business names like "Sharma Electricals", "Ravi AC Repair", "Quick Fix Plumbers"
+- Ratings 3.5–5.0, reviews mix of English and Hinglish
+- All amounts in INR (₹500–₹5000 range)
+- All distances calculated in km
+
+---
+
+## Environment variables
+NEXT_PUBLIC_SUPABASE_URL=
+NEXT_PUBLIC_SUPABASE_ANON_KEY=
+SUPABASE_SERVICE_ROLE_KEY=
+EXOTEL_API_KEY=
+EXOTEL_API_TOKEN=
+EXOTEL_SID=
+EXOTEL_PHONE_NUMBER=
+RAZORPAY_KEY_ID=
+RAZORPAY_KEY_SECRET=
+RAZORPAY_WEBHOOK_SECRET=
+NEXT_PUBLIC_APP_URL=http://localhost:3000
+NEXT_PUBLIC_VENDOR_MODE=true
+
+---
+
+## Additional requirements
+- TypeScript throughout
+- Fully mobile responsive
+- Bilingual UI — English primary, Hinglish for notifications and CTAs
+- Loading skeletons during search
+- Empty state: "Aap pehle hain! Apne network mein Cirqle share karein."
+- Error handling: location denied, contacts denied, OTP failed, payment failed
+- Client-side contact name resolution — names never reach server
+- README.md covering:
+  - Supabase setup + PostGIS extension
+  - Exotel account setup + DLT template registration
+  - Razorpay setup + webhook config
+  - Seed command
+  - Env vars
+  - Run command
+  - SMS command reference for vendors
+  - How to position for global scaling (swap Exotel → Twilio, Razorpay → Stripe)
+
+---
+
+## Build order
+1. Project scaffold (Next.js + Tailwind + Supabase)
+2. Database schema + PostGIS setup
+3. Seed script (Bengaluru data)
+4. Auth flow (Exotel OTP)
+5. Contacts upload + hashing
+6. Search API with trust ranking + proximity (km)
+7. SMS webhook (Exotel two-way)
+8. Payments (Razorpay)
+9. Pages in order: / → /onboarding → /home → /search → /vendor/[id] → /vendor-dashboard → /rate/[job_id] → /vendor/register

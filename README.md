@@ -1,36 +1,79 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Cirqle
 
-## Getting Started
+> Find home services your network already trusts
 
-First, run the development server:
+A trust-based home services marketplace. Vendors are ranked by proximity and by who in your real contact network has actually hired them. Phone numbers are hashed client-side — names and raw numbers never leave your device.
+
+---
+
+## Setup
+
+### 1. Supabase
+
+1. Create a project at [supabase.com](https://supabase.com)
+2. In **SQL Editor**, run `scripts/schema.sql` (enables PostGIS, creates all tables and triggers)
+3. Run `scripts/seed.sql` to populate test data
+4. Copy your **Project URL**, **anon key**, and **service role key** from Project Settings → API
+
+### 2. Twilio Verify (OTP)
+
+1. Create an account at [twilio.com](https://twilio.com)
+2. Create a **Verify Service** (Console → Verify → Services)
+3. Copy your **Account SID**, **Auth Token**, and **Verify Service SID**
+
+> **Dev mode**: If Twilio env vars are not set, the app skips SMS and accepts OTP `123456` for any phone number.
+
+### 3. Environment variables
+
+```bash
+cp .env.example .env.local
+# Fill in all values
+openssl rand -base64 32   # for NEXTAUTH_SECRET
+```
+
+### 4. Run
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+---
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Tech stack
 
-## Learn More
+| Layer | Tool |
+|---|---|
+| Framework | Next.js 14 (App Router) |
+| Auth | Custom phone OTP (Twilio Verify) + JWT cookies (jose) |
+| Contacts | Web Contacts API (mobile) / CSV upload (desktop) |
+| Contact matching | SHA-256 hashed phone numbers — hashed client-side |
+| Database | PostgreSQL via Supabase + PostGIS |
+| Styling | Tailwind CSS |
 
-To learn more about Next.js, take a look at the following resources:
+## Pages
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+| Route | Description |
+|---|---|
+| `/` | Landing page |
+| `/onboarding` | Phone OTP → location → contacts (2-step signup) |
+| `/home` | Dashboard with category grid + network feed |
+| `/search` | Results ranked by trust degree + proximity |
+| `/vendor/[id]` | Profile, contact hires, all reviews, rate/quote |
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Privacy model
 
-## Deploy on Vercel
+- Phone numbers are hashed with SHA-256 **on the client** before upload
+- Raw phone numbers and contact names are **never sent to the server**
+- Contact names are resolved client-side from the user's own contacts list
+- A user can see which contacts hired a vendor, but contacts are never notified
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Test user (dev mode)
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```
+Phone: +12065550001
+OTP:   123456
+```
+
+This user has 1st-degree contacts (users 2, 3, 4) and 2nd-degree via user 4 → users 5 and 6. See `scripts/seed.sql` for the full trust graph.
